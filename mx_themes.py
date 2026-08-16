@@ -441,5 +441,4 @@ THEMES_BY_ID = {t.id: t for t in THEMES}
 MODULATIONS = ["BPSK", "QPSK", "8PSK", "FSK", "GMSK", "OFDM", "AM", "FM",
                "MSK", "QAM16"]
 
-STATES = ["ACTIVE", "HOLD", "SYNC", "ARMED", "STABLE", "QUEUED", "READY",
-          "OK"]
+STATES = ["LIVE", "HOLD", "SYNC", "ARMED", "READY", "IDLE", "BUSY", "OK"]
