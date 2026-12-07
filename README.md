@@ -52,6 +52,17 @@ Alacritty, or Terminal.app from macOS 26 on (older Terminal.app has 256 colors
 only, and the dashboard comes out in the wrong colors). Menlo and SF Mono have
 no braille, but macOS borrows those glyphs from another font on its own.
 
+### Nix
+
+```sh
+nix run github:yannf8/metric-x                 # try it
+nix profile install github:yannf8/metric-x     # keep it
+```
+
+In a flake, add `github:yannf8/metric-x` as an input and use
+`metric-x.packages.${system}.default`, or `metric-x.overlays.default` to get
+`pkgs.metric-x`.
+
 ### Windows
 
 Windows 10 or 11, in [Windows Terminal](https://aka.ms/terminal) (the default
@@ -147,6 +158,7 @@ Plus a header (mission clock, seed, preset) and a scrolling ticker footer.
 | `mx_widgets.py` | all 18 panel types |
 | `mx_themes.py` | the 8 presets, world landmask, city pin table |
 | `pyproject.toml` | lets pip / pipx install a `metric-x` command |
+| `flake.nix`, `package.nix` | the Nix package (`nix run github:yannf8/metric-x`) |
 | `tests/` | standard-library tests: `python3 -m unittest discover -s tests -v` |
 | `tools/shot.py` | renders frames to PNG / animated GIF (needs Pillow and the Adwaita Mono font, or `--font-file`) — only used for these screenshots |
 
