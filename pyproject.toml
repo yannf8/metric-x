@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metric-x"
+version = "0.1.0"
+description = "A fake mission-control dashboard for your terminal"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.scripts]
+metric-x = "metric_x:main"
+
+[tool.setuptools]
+py-modules = ["metric_x", "mx_core", "mx_themes", "mx_widgets"]

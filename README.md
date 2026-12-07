@@ -28,8 +28,11 @@ metric-x
 
 ## Install
 
-Needs Python 3.8+ and a terminal with truecolor and a font that carries box
-drawing, block elements and braille (most modern ones do).
+Runs on Linux, macOS and Windows. Needs Python 3.8+ and a terminal with
+truecolor and a font that carries box drawing, block elements and braille
+(most modern ones do). Nothing else.
+
+### Linux and macOS
 
 ```sh
 git clone https://github.com/yannf8/metric-x.git
@@ -40,6 +43,41 @@ metric-x
 
 Or just run `./metric-x` from the clone. The real script is `metric_x.py`
 (underscore, because Python has to import it); `metric-x` is a symlink to it.
+
+Or install it as a command with [pipx](https://pipx.pypa.io), from the clone:
+`pipx install .`
+
+On macOS, use a terminal with truecolor: iTerm2, Ghostty, kitty, WezTerm,
+Alacritty, or Terminal.app from macOS 26 on (older Terminal.app has 256 colors
+only, and the dashboard comes out in the wrong colors). Menlo and SF Mono have
+no braille, but macOS borrows those glyphs from another font on its own.
+
+### Windows
+
+Windows 10 or 11, in [Windows Terminal](https://aka.ms/terminal) (the default
+terminal on Windows 11). In PowerShell:
+
+```powershell
+git clone https://github.com/yannf8/metric-x.git
+cd metric-x
+py metric_x.py          # run it from the clone
+pipx install .          # or install a metric-x command
+metric-x
+```
+
+What's different on Windows:
+
+- The `metric-x` file in the clone is a symlink, which Git for Windows checks
+  out as a small text file. Run `py metric_x.py`, or install with pipx (or
+  `py -m pip install .`), which makes a real `metric-x.exe`.
+- The old console window (conhost, what `cmd.exe` opens on Windows 10) shows
+  the colors, but its fonts have no braille, so the line charts, scatter plots
+  and network links come out as boxes. Windows Terminal doesn't have that
+  problem. Windows before 10 can't show the colors at all; metric-x says so
+  and exits.
+- Windows has no resize signal, so metric-x checks the window size every frame
+  instead. Resizing still rebuilds the layout.
+- In WSL it's plain Linux: use the Linux steps.
 
 ## Usage
 
@@ -104,11 +142,17 @@ Plus a header (mission clock, seed, preset) and a scrolling ticker footer.
 
 | file | what |
 |------|------|
-| `metric_x.py` | CLI, layout splitter, header/footer, frame loop |
+| `metric_x.py` | CLI, layout splitter, header/footer, frame loop, terminal setup per OS |
 | `mx_core.py` | truecolor framebuffer + diff renderer, braille canvas, signal generators |
 | `mx_widgets.py` | all 18 panel types |
 | `mx_themes.py` | the 8 presets, world landmask, city pin table |
-| `tools/shot.py` | renders frames to PNG / animated GIF (needs Pillow) — only used for these screenshots |
+| `pyproject.toml` | lets pip / pipx install a `metric-x` command |
+| `tests/` | standard-library tests: `python3 -m unittest discover -s tests -v` |
+| `tools/shot.py` | renders frames to PNG / animated GIF (needs Pillow and the Adwaita Mono font, or `--font-file`) — only used for these screenshots |
+
+The tests render every preset, check that a seed replays exactly, and drive
+the real frame loop in a pseudo-terminal (draw, resize, quit) on Linux and
+macOS. GitHub Actions runs them on Linux, macOS and Windows.
 
 ### How it works
 

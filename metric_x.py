@@ -239,16 +239,25 @@ class Dashboard:
         buf.text(0, y, line[:self.w], pal["accent2"])
 
 
-# ---------------------------------------------------------------- input ----
+# ------------------------------------------------------------- terminal ----
+
+WINDOWS = os.name == "nt"
+
 
 class RawInput:
+    """Keys as they're pressed, without echo or waiting for Enter.
+
+    Linux and macOS: cbreak mode on stdin, polled with select.
+    Windows: the console's own key queue, through msvcrt.
+    """
+
     def __init__(self, enabled=True):
         self.enabled = enabled and sys.stdin.isatty()
         self.fd = None
         self.old = None
 
     def __enter__(self):
-        if self.enabled:
+        if self.enabled and not WINDOWS:
             import termios
             import tty
             self.fd = sys.stdin.fileno()
@@ -264,6 +273,9 @@ class RawInput:
     def keys(self):
         if not self.enabled:
             return ""
+        if WINDOWS:
+            import msvcrt
+            return console_keys(msvcrt.kbhit, msvcrt.getwch)
         out = ""
         while select.select([sys.stdin], [], [], 0)[0]:
             ch = sys.stdin.read(1)
@@ -271,6 +283,70 @@ class RawInput:
                 break
             out += ch
         return out
+
+
+def console_keys(kbhit, getwch):
+    """Drain the Windows console's key queue. Arrows and function keys come
+    as two characters, a 0x00 or 0xE0 prefix and a scan code: skip both."""
+    out = ""
+    while kbhit():
+        ch = getwch()
+        if ch in ("\x00", "\xe0"):
+            getwch()
+            continue
+        out += ch
+    return out
+
+
+class ConsoleMode:
+    """Windows: switch on VT processing so the console renders the ANSI
+    escapes, and put the old mode back afterwards. A no-op on Linux and
+    macOS, and when stdout isn't a console. `ok` is False only on consoles
+    that predate VT support (before Windows 10)."""
+
+    ENABLE_PROCESSED_OUTPUT = 0x0001
+    ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
+
+    def __init__(self):
+        self.ok = True
+        self.restore = None
+
+    def __enter__(self):
+        if not WINDOWS:
+            return self
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetStdHandle.restype = wintypes.HANDLE
+        k32.GetConsoleMode.argtypes = (wintypes.HANDLE, wintypes.LPDWORD)
+        k32.SetConsoleMode.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        handle = k32.GetStdHandle(-11)                 # STD_OUTPUT_HANDLE
+        mode = wintypes.DWORD()
+        if not k32.GetConsoleMode(handle, ctypes.byref(mode)):
+            return self                                # redirected
+        old = mode.value
+        new = (old | self.ENABLE_PROCESSED_OUTPUT
+               | self.ENABLE_VIRTUAL_TERMINAL_PROCESSING)
+        if k32.SetConsoleMode(handle, new):
+            self.restore = lambda: k32.SetConsoleMode(handle, old)
+        else:
+            self.ok = False
+        return self
+
+    def __exit__(self, *a):
+        if self.restore is not None:
+            self.restore()
+
+
+def utf8_stdout():
+    """Box drawing and braille need UTF-8. A Windows console gets it already
+    (PEP 528), but stdout redirected on Windows defaults to the ANSI code
+    page, which can't encode them."""
+    enc = (getattr(sys.stdout, "encoding", None) or "").lower()
+    if enc.replace("-", "").replace("_", "") == "utf8":
+        return
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
 
 # ----------------------------------------------------------------- main ----
@@ -290,6 +366,16 @@ def run(args):
         sys.stderr.write("metric-x: terminal too small (need at least 60x20)\n")
         return 1
 
+    with ConsoleMode() as console:
+        if not console.ok:
+            sys.stderr.write("metric-x: this console can't show ANSI colors "
+                             "(needs Windows 10 or later; Windows Terminal "
+                             "works best)\n")
+            return 1
+        return animate(dash, args)
+
+
+def animate(dash, args):
     resized = [False]
 
     def on_winch(*_):
@@ -297,8 +383,10 @@ def run(args):
 
     try:
         signal.signal(signal.SIGWINCH, on_winch)
+        poll_size = False
     except (AttributeError, ValueError):
-        pass
+        # No SIGWINCH (Windows): check the size every frame instead.
+        poll_size = True
 
     out = sys.stdout
     out.write(ALT_SCREEN + HIDE_CURSOR + CLEAR)
@@ -333,6 +421,8 @@ def run(args):
                     elif ch == "-":
                         frame_time = min(0.5, frame_time * 1.25)
 
+                if poll_size and term_size() != (dash.w, dash.h):
+                    resized[0] = True
                 if resized[0]:
                     resized[0] = False
                     out.write(CLEAR)
@@ -370,6 +460,7 @@ def main(argv=None):
                     help="render N frames, print the last one, exit")
     ap.add_argument("--list", action="store_true", help="list presets")
     args = ap.parse_args(argv)
+    utf8_stdout()
 
     if args.list:
         for t in THEMES:

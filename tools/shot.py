@@ -22,6 +22,15 @@ FONTS = [
     "/usr/share/fonts/adwaita-mono-fonts/AdwaitaMono-Regular.ttf",
     "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    # Adwaita Mono on macOS (brew install --cask font-adwaita) and Windows,
+    # installed for the user or for everyone. Menlo, SF Mono, Consolas and
+    # DejaVu Sans Mono have no braille, so the line charts come out as boxes.
+    os.path.expanduser("~/Library/Fonts/AdwaitaMono-Regular.ttf"),
+    "/Library/Fonts/AdwaitaMono-Regular.ttf",
+    os.path.join(os.environ.get("LOCALAPPDATA", ""),
+                 "Microsoft", "Windows", "Fonts", "AdwaitaMono-Regular.ttf"),
+    os.path.join(os.environ.get("WINDIR", "C:\\Windows"),
+                 "Fonts", "AdwaitaMono-Regular.ttf"),
 ]
 
 PAD = 18
@@ -30,11 +39,12 @@ RADIUS = 10
 DOTS = [(255, 95, 86), (255, 189, 46), (39, 201, 63)]
 
 
-def load_font(size):
-    for path in FONTS:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
-    raise SystemExit("no suitable monospace font found; edit FONTS in shot.py")
+def load_font(size, path=None):
+    for candidate in [path] if path else FONTS:
+        if os.path.exists(candidate):
+            return ImageFont.truetype(candidate, size)
+    raise SystemExit("no suitable monospace font found; pass --font-file "
+                     "or edit FONTS in shot.py")
 
 
 def render_frame(dash, font, cw, ch, yoff, title):
@@ -75,14 +85,16 @@ def main():
     ap.add_argument("--warm", type=int, default=140, help="frames to settle")
     ap.add_argument("--anim", type=int, default=0, help="GIF frame count")
     ap.add_argument("--fps", type=float, default=10.0)
-    ap.add_argument("--font", type=int, default=17)
+    ap.add_argument("--font", type=int, default=17, help="font size")
+    ap.add_argument("--font-file", help="monospace TTF with box drawing, "
+                    "block elements and braille (default: Adwaita Mono)")
     args = ap.parse_args()
 
     cols, rows = (int(v) for v in args.size.lower().split("x"))
     shutil.get_terminal_size = lambda *a: os.terminal_size((cols, rows))
     import metric_x
 
-    font = load_font(args.font)
+    font = load_font(args.font, args.font_file)
     bb = font.getbbox("█")
     cw = round(font.getlength("█"))
     ch = bb[3] - bb[1]
