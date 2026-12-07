@@ -26,3 +26,17 @@ jobs:
           python -m pip install .
           metric-x --list
           metric-x --frames 30 --seed 1 > /dev/null
+
+  nix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: DeterminateSystems/nix-installer-action@main
+      - name: build (runs the tests) and run
+        run: |
+          nix build -L
+          nix run . -- --list
